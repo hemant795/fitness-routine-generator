@@ -24,7 +24,7 @@ export const TestProfilesPage: React.FC<TestProfilesPageProps> = ({
           Test profiles ({passedCount}/{results.length} passed)
         </h2>
         <button type="button" className="btn-link" onClick={onBack}>
-          Back to logbook
+          Back to plan
         </button>
       </div>
 

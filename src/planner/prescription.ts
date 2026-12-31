@@ -10,6 +10,10 @@ export function buildPrescription(
   const isCompound = exercise.mechanic === "compound";
 
   if (exercise.category === "cardio") {
+    // All-out moves cannot be held for minutes, so they are done as short intervals.
+    if (/burpee|sprint|shuttle|rope jump|jumping jack|high knees|butt kick/i.test(exercise.name)) {
+      return { sets: 4, reps: "30s work", restSeconds: 60 };
+    }
     return { sets: 1, reps: goal === "endurance" ? "20-30 min" : "10-15 min", restSeconds: 60 };
   }
 

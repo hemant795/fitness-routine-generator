@@ -202,7 +202,7 @@ export const App: React.FC = () => {
   return (
     <div className="clipboard-sheet">
       <header className="sheet-header">
-        <h1>Training logbook</h1>
+        <h1>Fitness planner</h1>
       </header>
 
       <SafetyDisclaimer />
@@ -259,7 +259,7 @@ export const App: React.FC = () => {
           className="footer-link"
           onClick={() => setView(view === "planner" ? "tests" : "planner")}
         >
-          {view === "planner" ? "Test profiles (12)" : "Back to logbook"}
+          {view === "planner" ? "Test profiles (12)" : "Back to plan"}
         </button>
       </footer>
     </div>

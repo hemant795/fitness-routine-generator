@@ -49,3 +49,19 @@ export function formatPlainExplanation(raw: string): string {
 export function formatPlainCheckLabel(label: string): string {
   return label.replace(/null-equipment/gi, "unknown-equipment");
 }
+
+/** Splits "8-10 reps" into a large headline "4×8-10" and its unit "sets × reps". */
+export function formatPrescription(p: { sets: number; reps: string }): {
+  headline: string;
+  unit: string;
+} {
+  const amount = p.reps.replace(/\s*(reps|hold|min)$/i, "");
+  if (p.reps.endsWith("min")) return { headline: amount, unit: "minutes" };
+  if (p.reps.endsWith("hold")) {
+    return { headline: `${p.sets}×${amount}`, unit: "sets × hold time" };
+  }
+  if (p.reps.endsWith("work")) {
+    return { headline: `${p.sets}×${amount.replace(/\s*work$/, "")}`, unit: "rounds × work time" };
+  }
+  return { headline: `${p.sets}×${amount}`, unit: "sets × reps" };
+}

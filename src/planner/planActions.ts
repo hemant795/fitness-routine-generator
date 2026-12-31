@@ -56,6 +56,10 @@ export function swapExerciseInPlan(
     ...(nextDay?.exercises.flatMap((e) => e.exercise.primaryMuscles) ?? [])
   ]);
 
+  const otherCardio = targetDay.exercises.some(
+    (e) => e.slotId !== slotId && e.exercise.category === "cardio"
+  );
+
   const seen = new Set([...(currentItem.seenIds ?? []), currentItem.exercise.id]);
   const currentRank = getLevelRank(currentItem.exercise.level);
 
@@ -64,6 +68,7 @@ export function swapExerciseInPlan(
     const ex = cand.exercise;
     if (seen.has(ex.id) || sameDayIds.has(ex.id)) return false;
     if (!isSuitableForGoal(ex, plan.profile.goal)) return false;
+    if (otherCardio && ex.category === "cardio") return false;
     if (!ex.primaryMuscles.some((m) => targetMuscles.has(m))) return false;
     if (ex.primaryMuscles.some((m) => adjacentHardMuscles.has(m))) return false;
     if (rating === "too_hard" && getLevelRank(ex.level) > currentRank) return false;

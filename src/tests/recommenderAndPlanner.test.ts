@@ -6,6 +6,7 @@ import { applyDifficultyFeedback, swapExerciseInPlan } from "../planner/planActi
 import { assembleWeeklyPlan, validateWeeklyPlan } from "../planner/weeklyPlanner";
 import { scoreRandomBaseline } from "../recommender/randomBaseline";
 import { scoreEligibleExercises } from "../recommender/scorer";
+import { buildPrescription } from "../planner/prescription";
 import { runTestProfileSuite } from "../testing/testProfiles";
 import type { RawExercise, UserProfile } from "../types/fitness";
 
@@ -375,5 +376,30 @@ describe("Regressions found on the full dataset", () => {
   it("never uses a stretch as a working set", () => {
     const { exercises } = normalizeCatalog([{ ...base, category: "stretching" }]);
     expect(isSuitableForGoal(exercises[0], "strength")).toBe(false);
+  });
+
+  it("puts at most one cardio block in a day and runs sprints as intervals", () => {
+    const cardio = ["Burpees", "Hill Sprints", "Walking, Outdoor"].map((name) => ({
+      ...base,
+      id: name,
+      name,
+      category: "cardio",
+      primaryMuscles: ["quadriceps"]
+    }));
+    const { exercises } = normalizeCatalog([...makeFixtureCatalog(), ...cardio]);
+    const profile: UserProfile = {
+      goal: "endurance",
+      level: "expert",
+      availableEquipment: ["body only"],
+      trainingDays: [0, 2, 4]
+    };
+    const ranked = scoreRandomBaseline(filterEligibleExercises(exercises, profile), 7);
+    const plan = assembleWeeklyPlan(profile, ranked, "random_baseline");
+
+    for (const day of plan.days) {
+      expect(day.exercises.filter((e) => e.exercise.category === "cardio").length).toBeLessThan(2);
+    }
+    const burpees = exercises.find((e) => e.name === "Burpees")!;
+    expect(buildPrescription("endurance", burpees, 3).reps).toBe("30s work");
   });
 });

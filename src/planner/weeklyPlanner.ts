@@ -357,10 +357,13 @@ export function assembleWeeklyPlan(
       // Try placing targetCount exercises; if pool is tight, lower volume to >=1 if possible
       for (let slot = 0; slot < targetCount; slot++) {
         const alreadyOnDay = new Set(chosenForDay.map((x) => x.exercise.id));
+        // One cardio block per day, so a session never stacks two long efforts.
+        const hasCardio = chosenForDay.some((x) => x.exercise.category === "cardio");
 
         const pick = scoredCandidates.find((cand) => {
           if (cand.exercise.bucket !== bucket) return false;
           if (alreadyOnDay.has(cand.exercise.id)) return false;
+          if (hasCardio && cand.exercise.category === "cardio") return false;
           if (cand.exercise.primaryMuscles.length === 0) return false;
           // Strict consecutive-day rule including Sun -> Mon
           const conflictsAdjacent = cand.exercise.primaryMuscles.some((m) =>
@@ -375,6 +378,7 @@ export function assembleWeeklyPlan(
           if (cand.exercise.bucket !== bucket) return false;
           if (alreadyOnDay.has(cand.exercise.id)) return false;
           if ((weeklyUseCount.get(cand.exercise.id) ?? 0) > 0) return false;
+          if (hasCardio && cand.exercise.category === "cardio") return false;
           if (cand.exercise.primaryMuscles.length === 0) return false;
           return !cand.exercise.primaryMuscles.some((m) => forbiddenMuscles.has(m));
         });

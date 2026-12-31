@@ -6,7 +6,7 @@ export function buildPrescription(
   trainingDaysCount: number
 ): Prescription {
   const isHighFrequency = trainingDaysCount >= 5;
-  const isStatic = exercise.force === "static" || /isometric|plank/i.test(exercise.name);
+  const isStatic = exercise.force === "static";
   const isCompound = exercise.mechanic === "compound";
 
   if (exercise.category === "cardio") {

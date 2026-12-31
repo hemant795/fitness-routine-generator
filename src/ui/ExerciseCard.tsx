@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { getExerciseImageUrl } from "../data/exerciseLoader";
 import type { FeedbackRating, PlannedExercise, Weekday } from "../types/fitness";
+import {
+  capitalizeFirst,
+  formatCommaList,
+  formatPlainExplanation
+} from "./formatText";
 
 interface ExerciseCardProps {
   day: Weekday;
@@ -19,86 +24,112 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   onSwap,
   onFeedback
 }) => {
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const { exercise, prescription, explanation, bucket } = item;
+  const detailId = `detail-${item.slotId}`;
 
   return (
-    <article className="exercise-card">
-      <div className="exercise-header">
-        <div>
-          <span className={`badge badge-${bucket}`}>{bucket.toUpperCase()}</span>
-          <span className="badge badge-muted">{exercise.level}</span>
-          <span className="badge badge-muted">{exercise.requiredEquipment.join(" + ")}</span>
-          <h4>{exercise.name}</h4>
-        </div>
-        <div className="prescription">
-          <strong>
-            {prescription.sets} sets × {prescription.reps}
-          </strong>
-          <span>Rest: {prescription.restSeconds}s</span>
-        </div>
-      </div>
+    <>
+      <tr className={isOpen ? "row-main row-main-open" : "row-main"}>
+        <td data-label="Exercise" className="cell-exercise">
+          <div className="exercise-line">
+            <button
+              type="button"
+              className="row-toggle"
+              aria-expanded={isOpen}
+              aria-controls={detailId}
+              onClick={() => setIsOpen((prev) => !prev)}
+            >
+              <span className="exercise-name">{exercise.name}</span>
+              <span className="row-toggle-text">{isOpen ? "Close" : "Open"}</span>
+            </button>
+            <div className="exercise-meta">
+              {capitalizeFirst(bucket)} · {capitalizeFirst(exercise.level)} ·{" "}
+              {formatCommaList(exercise.requiredEquipment)} ·{" "}
+              {formatCommaList(exercise.primaryMuscles)}
+            </div>
+          </div>
+        </td>
+        <td data-label="Sets x reps" className="cell-num">
+          {prescription.sets} x {prescription.reps}
+        </td>
+        <td data-label="Rest" className="cell-num">
+          {prescription.restSeconds} s
+        </td>
+      </tr>
 
-      <div className="muscles-row">
-        <span>
-          <strong>Primary:</strong> {exercise.primaryMuscles.join(", ") || "—"}
-        </span>
-        {exercise.secondaryMuscles.length > 0 && (
-          <span>
-            <strong>Secondary:</strong> {exercise.secondaryMuscles.join(", ")}
-          </span>
-        )}
-      </div>
+      {isOpen && (
+        <tr id={detailId} className="row-detail">
+          <td colSpan={3}>
+            <div className="detail-panel">
+              <div className="detail-muscles">
+                <span>
+                  <strong>Primary muscles:</strong> {formatCommaList(exercise.primaryMuscles)}
+                </span>
+                {exercise.secondaryMuscles.length > 0 && (
+                  <span>
+                    <strong>Secondary muscles:</strong>{" "}
+                    {formatCommaList(exercise.secondaryMuscles)}
+                  </span>
+                )}
+              </div>
 
-      {showExplanation && <p className="explanation">{explanation}</p>}
+              {showExplanation && (
+                <p className="detail-reason">
+                  <strong>Why picked:</strong> {formatPlainExplanation(explanation)}
+                </p>
+              )}
 
-      {exercise.images.length > 0 && (
-        <div className="exercise-images">
-          {exercise.images.slice(0, 2).map((img) => (
-            <img
-              key={img}
-              src={getExerciseImageUrl(img)}
-              alt={`${exercise.name} demonstration`}
-              loading="lazy"
-            />
-          ))}
-        </div>
+              {exercise.images.length > 0 && (
+                <div className="detail-images">
+                  {exercise.images.slice(0, 2).map((img) => (
+                    <img
+                      key={img}
+                      src={getExerciseImageUrl(img)}
+                      alt={`${exercise.name} form guide`}
+                      loading="lazy"
+                    />
+                  ))}
+                </div>
+              )}
+
+              {exercise.instructions.length > 0 && (
+                <ol className="detail-steps">
+                  {exercise.instructions.map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ol>
+              )}
+
+              <div className="detail-actions">
+                <button
+                  type="button"
+                  className="btn-rule"
+                  onClick={() => onSwap(day, item.slotId)}
+                >
+                  Swap
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={currentFeedback === "too_easy"}
+                  className={`btn-rule ${currentFeedback === "too_easy" ? "btn-rule-ink" : ""}`}
+                  onClick={() => onFeedback(day, item.slotId, "too_easy")}
+                >
+                  Too easy
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={currentFeedback === "too_hard"}
+                  className={`btn-rule ${currentFeedback === "too_hard" ? "btn-rule-ink" : ""}`}
+                  onClick={() => onFeedback(day, item.slotId, "too_hard")}
+                >
+                  Too hard
+                </button>
+              </div>
+            </div>
+          </td>
+        </tr>
       )}
-
-      <div className="exercise-actions">
-        <button type="button" className="btn-secondary" onClick={() => onSwap(day, item.slotId)}>
-          Swap
-        </button>
-        <button
-          type="button"
-          className={`btn-secondary ${currentFeedback === "too_easy" ? "btn-active" : ""}`}
-          onClick={() => onFeedback(day, item.slotId, "too_easy")}
-        >
-          Too easy
-        </button>
-        <button
-          type="button"
-          className={`btn-secondary ${currentFeedback === "too_hard" ? "btn-active" : ""}`}
-          onClick={() => onFeedback(day, item.slotId, "too_hard")}
-        >
-          Too hard
-        </button>
-        <button
-          type="button"
-          className="btn-link"
-          onClick={() => setShowInstructions((prev) => !prev)}
-        >
-          {showInstructions ? "Hide instructions" : "Show instructions"}
-        </button>
-      </div>
-
-      {showInstructions && (
-        <ol className="instructions-list">
-          {exercise.instructions.map((step, idx) => (
-            <li key={idx}>{step}</li>
-          ))}
-        </ol>
-      )}
-    </article>
+    </>
   );
 };

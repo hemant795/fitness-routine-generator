@@ -29,19 +29,10 @@ import { SafetyDisclaimer } from "./ui/SafetyDisclaimer";
 import { TestProfilesPage } from "./ui/TestProfilesPage";
 import { WeeklyPlanView } from "./ui/WeeklyPlanView";
 
-function newAssignment(): BlindAssignment {
-  const recFirst = Math.random() < 0.5;
-  return {
-    planAMode: recFirst ? "recommender" : "random_baseline",
-    planBMode: recFirst ? "random_baseline" : "recommender",
-    selectedLabel: "A"
-  };
-}
-
 export const App: React.FC = () => {
   const [catalogData, setCatalogData] = useState<LoadedCatalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"planner" | "tests">("planner");
+  const [view, setView] = useState<"planner" | "tests">("planner");
 
   const [profile, setProfile] = useState<UserProfile>(() => loadSavedProfile());
   const [feedback, setFeedback] = useState<ExerciseFeedbackMap>(() => loadSavedFeedback());
@@ -51,8 +42,19 @@ export const App: React.FC = () => {
   const [baselinePlan, setBaselinePlan] = useState<WeeklyPlan | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const [blindAssignment, setBlindAssignment] = useState<BlindAssignment>(newAssignment);
-  const [ratedModes, setRatedModes] = useState<BlindRatingRecord["mode"][]>([]);
+  const [blindAssignment, setBlindAssignment] = useState<BlindAssignment>(() => {
+    const recFirst = Math.random() < 0.5;
+    return {
+      planAMode: recFirst ? "recommender" : "random_baseline",
+      planBMode: recFirst ? "random_baseline" : "recommender",
+      selectedLabel: "A"
+    };
+  });
+
+  const [ratedPlans, setRatedPlans] = useState<{ A: boolean; B: boolean }>({
+    A: false,
+    B: false
+  });
 
   useEffect(() => {
     loadExerciseCatalog()
@@ -93,14 +95,18 @@ export const App: React.FC = () => {
     const randScored = scoreRandomBaseline(eligible, Date.now());
     const randPlan = assembleWeeklyPlan(nextProfile, randScored, "random_baseline");
 
-    setBlindAssignment(newAssignment());
-    setRatedModes([]);
+    const recFirst = Math.random() < 0.5;
+    setBlindAssignment({
+      planAMode: recFirst ? "recommender" : "random_baseline",
+      planBMode: recFirst ? "random_baseline" : "recommender",
+      selectedLabel: "A"
+    });
+    setRatedPlans({ A: false, B: false });
     setRecommenderPlan(recPlan);
     setBaselinePlan(randPlan);
     setActionMessage(null);
   };
 
-  // Auto-build baseline counterpart on initial catalog load if a saved recommender plan exists
   useEffect(() => {
     if (!catalogData) return;
     if (recommenderPlan && !baselinePlan) {
@@ -182,55 +188,37 @@ export const App: React.FC = () => {
       notes
     };
     setRatings((prev) => [...prev, record]);
-    setRatedModes((prev) => Array.from(new Set([...prev, activeMode])));
+    setRatedPlans((prev) => ({
+      ...prev,
+      [blindAssignment.selectedLabel]: true
+    }));
     setActionMessage(
-      `Recorded rating (${suitable ? "Suitable" : "Not Suitable"}) for Plan ${
+      `Saved rating (${suitable ? "Suitable" : "Not suitable"}) for Plan ${
         blindAssignment.selectedLabel
       }.`
     );
   };
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div>
-          <h1>Fitness Routine Generator</h1>
-          <p className="subtitle">
-            Deterministic, equipment-safe weekly strength &amp; conditioning plans
-          </p>
-        </div>
-        <nav className="nav-tabs">
-          <button
-            type="button"
-            className={`chip ${tab === "planner" ? "chip-active" : ""}`}
-            onClick={() => setTab("planner")}
-          >
-            Weekly Planner
-          </button>
-          <button
-            type="button"
-            className={`chip ${tab === "tests" ? "chip-active" : ""}`}
-            onClick={() => setTab("tests")}
-          >
-            Test Profiles (12)
-          </button>
-        </nav>
+    <div className="clipboard-sheet">
+      <header className="sheet-header">
+        <h1>Training logbook</h1>
       </header>
 
       <SafetyDisclaimer />
 
       {loadError && (
-        <div className="error-box" role="alert">
-          <strong>Dataset Error:</strong> {loadError}
+        <div className="error-line" role="alert">
+          <strong>Could not load exercises:</strong> {loadError}
         </div>
       )}
 
       {!catalogData && !loadError && (
-        <div className="card">Loading 800+ exercises from free-exercise-db...</div>
+        <div className="status-line">Loading exercises...</div>
       )}
 
-      {catalogData && tab === "planner" && (
-        <main className="main-content">
+      {catalogData && view === "planner" && (
+        <main>
           <ProfileForm
             profile={profile}
             meta={catalogData.meta}
@@ -241,9 +229,9 @@ export const App: React.FC = () => {
             planA={planA}
             planB={planB}
             blindAssignment={blindAssignment}
+            ratedPlans={ratedPlans}
             feedback={feedback}
             ratings={ratings}
-            canReveal={ratedModes.length === 2}
             onSelectBlindLabel={(selectedLabel) =>
               setBlindAssignment((prev) => ({ ...prev, selectedLabel }))
             }
@@ -255,9 +243,25 @@ export const App: React.FC = () => {
         </main>
       )}
 
-      {catalogData && tab === "tests" && (
-        <TestProfilesPage catalog={catalogData.exercises} meta={catalogData.meta} />
+      {catalogData && view === "tests" && (
+        <main>
+          <TestProfilesPage
+            catalog={catalogData.exercises}
+            meta={catalogData.meta}
+            onBack={() => setView("planner")}
+          />
+        </main>
       )}
+
+      <footer className="sheet-footer">
+        <button
+          type="button"
+          className="footer-link"
+          onClick={() => setView(view === "planner" ? "tests" : "planner")}
+        >
+          {view === "planner" ? "Test profiles (12)" : "Back to logbook"}
+        </button>
+      </footer>
     </div>
   );
 };

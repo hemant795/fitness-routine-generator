@@ -1,6 +1,7 @@
 import React from "react";
 import { WEEKDAY_NAMES } from "../planner/weeklyPlanner";
 import type { CatalogMeta, Goal, Level, UserProfile, Weekday } from "../types/fitness";
+import { capitalizeFirst, formatOptionLabel } from "./formatText";
 
 interface ProfileFormProps {
   profile: UserProfile;
@@ -11,8 +12,8 @@ interface ProfileFormProps {
 
 const GOALS: Array<{ value: Goal; label: string }> = [
   { value: "strength", label: "Strength" },
-  { value: "muscle_gain", label: "Muscle Gain" },
-  { value: "general_fitness", label: "General Fitness" },
+  { value: "muscle_gain", label: "Muscle gain" },
+  { value: "general_fitness", label: "General fitness" },
   { value: "endurance", label: "Endurance" }
 ];
 
@@ -45,13 +46,16 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
   };
 
   return (
-    <section className="card form-card">
-      <h2>Your Training Profile</h2>
+    <section className="sheet-section" aria-labelledby="profile-heading">
+      <div className="section-head">
+        <h2 id="profile-heading">Training setup</h2>
+      </div>
 
-      <div className="form-grid">
-        <label className="field">
-          <span>Goal</span>
+      <div className="setup-row">
+        <label className="field" htmlFor="goal-select">
+          <span className="field-label">Goal</span>
           <select
+            id="goal-select"
             value={profile.goal}
             onChange={(e) => onChange({ ...profile, goal: e.target.value as Goal })}
           >
@@ -63,61 +67,54 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
           </select>
         </label>
 
-        <label className="field">
-          <span>Experience Level (includes this level &amp; below)</span>
+        <label className="field" htmlFor="level-select">
+          <span className="field-label">Level (includes easier levels)</span>
           <select
+            id="level-select"
             value={profile.level}
             onChange={(e) => onChange({ ...profile, level: e.target.value as Level })}
           >
             {meta.levels.map((lvl) => (
               <option key={lvl} value={lvl}>
-                {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                {capitalizeFirst(lvl)}
               </option>
             ))}
           </select>
         </label>
       </div>
 
-      <div className="field">
-        <span>Available Equipment (multi-select)</span>
-        <div className="chip-grid">
+      <fieldset className="field-group">
+        <legend className="field-label">Available equipment</legend>
+        <div className="option-grid">
           {allEquipment.map((eq) => {
             const active = profile.availableEquipment.includes(eq);
-            const isOverrideTag = meta.overrideEquipmentOptions.includes(eq);
             return (
               <button
                 key={eq}
                 type="button"
-                className={`chip ${active ? "chip-active" : ""}`}
+                aria-pressed={active}
+                className={`toggle-cell ${active ? "toggle-cell-ink" : ""}`}
                 onClick={() => toggleEquipment(eq)}
-                title={
-                  isOverrideTag
-                    ? "Extra equipment required by certain body-only movements"
-                    : "Dataset equipment"
-                }
               >
-                {eq}
-                {isOverrideTag ? " *" : ""}
+                {formatOptionLabel(eq)}
               </button>
             );
           })}
         </div>
-        <small className="hint">
-          * Extra equipment tagged from exercise names and instructions
-          (bench, bar, box, rack, partner). Null-equipment exercises are always excluded.
-        </small>
-      </div>
+      </fieldset>
 
-      <div className="field">
-        <span>Training Days</span>
-        <div className="chip-grid">
+      <fieldset className="field-group">
+        <legend className="field-label">Training days</legend>
+        <div className="day-picker-grid">
           {WEEKDAYS.map((day) => {
             const active = profile.trainingDays.includes(day);
             return (
               <button
                 key={day}
                 type="button"
-                className={`chip ${active ? "chip-active" : ""}`}
+                aria-pressed={active}
+                aria-label={`${WEEKDAY_NAMES[day]}, ${active ? "selected" : "rest day"}`}
+                className={`toggle-cell ${active ? "toggle-cell-accent" : ""}`}
                 onClick={() => toggleDay(day)}
               >
                 {WEEKDAY_NAMES[day].slice(0, 3)}
@@ -125,11 +122,11 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
             );
           })}
         </div>
-      </div>
+      </fieldset>
 
-      <div className="actions-row">
-        <button type="button" className="btn-primary" onClick={onGenerate}>
-          Generate Weekly Plan
+      <div className="action-bar">
+        <button type="button" className="btn-main" onClick={onGenerate}>
+          Generate plan
         </button>
       </div>
     </section>

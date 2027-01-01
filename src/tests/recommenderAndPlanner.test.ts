@@ -8,6 +8,7 @@ import { scoreRandomBaseline } from "../recommender/randomBaseline";
 import { scoreEligibleExercises } from "../recommender/scorer";
 import { doneThisWeek, weeklyStreak } from "../storage/progress";
 import { ratingsToCsv } from "../storage/ratingsCsv";
+import { isPlan, isProfile, isRating } from "../storage/validate";
 import { buildPrescription } from "../planner/prescription";
 import { runTestProfileSuite } from "../testing/testProfiles";
 import type { RawExercise, UserProfile } from "../types/fitness";
@@ -464,5 +465,25 @@ describe("Progress and tester results", () => {
       {}
     );
     expect(ranked[0].exercise.id).toBe("Pushups");
+  });
+});
+
+describe("Damaged saved data", () => {
+  it("rejects wrong shapes and accepts a freshly built plan", () => {
+    expect(isProfile({})).toBe(false);
+    expect(isProfile(null)).toBe(false);
+    expect(isPlan({ days: 5 })).toBe(false);
+    expect(isRating({})).toBe(false);
+
+    const { exercises } = normalizeCatalog(makeFixtureCatalog());
+    const profile: UserProfile = {
+      goal: "general_fitness",
+      level: "expert",
+      availableEquipment: ["body only", "pull-up bar"],
+      trainingDays: [0, 2, 4]
+    };
+    const ranked = scoreRandomBaseline(filterEligibleExercises(exercises, profile), 1);
+    const plan = assembleWeeklyPlan(profile, ranked, "random_baseline");
+    expect(isPlan(JSON.parse(JSON.stringify(plan)))).toBe(true);
   });
 });

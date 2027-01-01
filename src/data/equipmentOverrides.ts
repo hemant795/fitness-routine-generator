@@ -72,7 +72,8 @@ export const INSTRUCTION_RULES: Array<{ pattern: RegExp; tag: string }> = [
   { pattern: /\b(pull[-\s]?up|chin[-\s]?up|chinning) bar\b/i, tag: "pull-up bar" },
   { pattern: /\bpartner\b|\bspotter (will|should) (hold|apply|push|pull)/i, tag: "partner" },
   { pattern: /\b(squat|power) rack\b|\brack\b.*\bbar(bell)?\b/i, tag: "rack" },
-  { pattern: /\b(plyo(metric)? )?box\b/i, tag: "box / step" }
+  { pattern: /\b(plyo(metric)? )?box\b/i, tag: "box / step" },
+  { pattern: /\b(exercise|stability|swiss) ball\b/i, tag: "exercise ball" }
 ];
 
 export function resolveOverrideTags(exercise: RawExercise): string[] {

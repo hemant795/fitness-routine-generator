@@ -137,14 +137,14 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
 
           {move && prescription && (
             <div className={showSteps ? "story-move story-move-open" : "story-move"}>
-              <div className="story-photo">
-                {move.exercise.images[0] && (
+              {move.exercise.images[0] && (
+                <div className="story-photo">
                   <img
                     src={getExerciseImageUrl(move.exercise.images[0])}
                     alt={`${move.exercise.name}, starting position`}
                   />
-                )}
-              </div>
+                </div>
+              )}
               <div className="story-info">
                 <p className="story-kicker">
                   Move {card} of {moves.length},{" "}
@@ -214,11 +214,15 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
                         alt={`${move.exercise.name}, finishing position`}
                       />
                     )}
-                    <ol>
-                      {move.exercise.instructions.map((step, i) => (
-                        <li key={i}>{step}</li>
-                      ))}
-                    </ol>
+                    {move.exercise.instructions.length > 0 ? (
+                      <ol>
+                        {move.exercise.instructions.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p>The exercise dataset has no written steps for this one.</p>
+                    )}
                   </div>
                 )}
               </div>

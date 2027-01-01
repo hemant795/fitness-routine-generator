@@ -1,6 +1,7 @@
 import { filterEligibleExercises } from "../filtering/hardFilter";
 import { isSuitableForGoal } from "../filtering/goalPool";
 import type {
+  NormalizedExercise,
   MovementBucket,
   PlanDay,
   PlannedExercise,
@@ -254,6 +255,16 @@ export function validateWeeklyPlan(plan: WeeklyPlan): PlanValidationResult {
   };
 }
 
+/** Shrugs (traps only) do not count as back work. */
+const BACK_MUSCLES = new Set(["lats", "middle back"]);
+
+function trainsBack(exercise: NormalizedExercise): boolean {
+  return (
+    exercise.category !== "cardio" &&
+    exercise.primaryMuscles.some((m) => BACK_MUSCLES.has(m))
+  );
+}
+
 export function assembleWeeklyPlan(
   profile: UserProfile,
   scoredCandidates: ScoredExercise[],
@@ -360,30 +371,30 @@ export function assembleWeeklyPlan(
         // One cardio block per day, so a session never stacks two long efforts.
         const hasCardio = chosenForDay.some((x) => x.exercise.category === "cardio");
 
-        const pick = scoredCandidates.find((cand) => {
-          if (cand.exercise.bucket !== bucket) return false;
-          if (alreadyOnDay.has(cand.exercise.id)) return false;
-          if (hasCardio && cand.exercise.category === "cardio") return false;
-          if (cand.exercise.primaryMuscles.length === 0) return false;
+        const fits = (cand: ScoredExercise) =>
+          cand.exercise.bucket === bucket &&
+          !alreadyOnDay.has(cand.exercise.id) &&
+          !(hasCardio && cand.exercise.category === "cardio") &&
+          cand.exercise.primaryMuscles.length > 0 &&
           // Strict consecutive-day rule including Sun -> Mon
-          const conflictsAdjacent = cand.exercise.primaryMuscles.some((m) =>
-            forbiddenMuscles.has(m)
-          );
-          if (conflictsAdjacent) return false;
-          return true;
-        });
+          !cand.exercise.primaryMuscles.some((m) => forbiddenMuscles.has(m));
+        const isUnused = (cand: ScoredExercise) =>
+          (weeklyUseCount.get(cand.exercise.id) ?? 0) === 0;
+
+        // The first pull slot of a day should train the back, not only arms or traps.
+        const needsBack =
+          bucket === "pull" && !chosenForDay.some((x) => trainsBack(x.exercise));
+        const backPick = needsBack
+          ? scoredCandidates.find(
+              (cand) => trainsBack(cand.exercise) && fits(cand) && isUnused(cand)
+            ) ?? scoredCandidates.find((cand) => trainsBack(cand.exercise) && fits(cand))
+          : undefined;
 
         // Prefer unused exercises this week before repeating
-        const unusedPick = scoredCandidates.find((cand) => {
-          if (cand.exercise.bucket !== bucket) return false;
-          if (alreadyOnDay.has(cand.exercise.id)) return false;
-          if ((weeklyUseCount.get(cand.exercise.id) ?? 0) > 0) return false;
-          if (hasCardio && cand.exercise.category === "cardio") return false;
-          if (cand.exercise.primaryMuscles.length === 0) return false;
-          return !cand.exercise.primaryMuscles.some((m) => forbiddenMuscles.has(m));
-        });
-
-        const selected = unusedPick ?? pick;
+        const selected =
+          backPick ??
+          scoredCandidates.find((cand) => fits(cand) && isUnused(cand)) ??
+          scoredCandidates.find(fits);
         if (!selected) {
           if (slot === 0) {
             return {

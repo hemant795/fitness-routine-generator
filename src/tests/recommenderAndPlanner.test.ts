@@ -402,4 +402,27 @@ describe("Regressions found on the full dataset", () => {
     const burpees = exercises.find((e) => e.name === "Burpees")!;
     expect(buildPrescription("endurance", burpees, 3).reps).toBe("30s work");
   });
+
+  it("gives a pull day a back exercise even when arm moves rank higher", () => {
+    const curl = {
+      ...base, id: "Curl", name: "Curl", force: "pull", primaryMuscles: ["biceps"]
+    };
+    const { exercises, meta } = normalizeCatalog([...makeFixtureCatalog(), curl]);
+    const profile: UserProfile = {
+      goal: "general_fitness",
+      level: "expert",
+      availableEquipment: ["body only", "pull-up bar"],
+      trainingDays: [0, 2, 4]
+    };
+    const ranked = scoreEligibleExercises(
+      filterEligibleExercises(exercises, profile), profile, meta, {}
+    ).sort((a, b) => Number(b.exercise.id === "Curl") - Number(a.exercise.id === "Curl"));
+    const plan = assembleWeeklyPlan(profile, ranked, "recommender");
+
+    expect(plan.error).toBeNull();
+    for (const day of plan.days.filter((d) => !d.isRestDay)) {
+      const pull = day.exercises.find((e) => e.bucket === "pull")!;
+      expect(pull.exercise.primaryMuscles).not.toContain("biceps");
+    }
+  });
 });

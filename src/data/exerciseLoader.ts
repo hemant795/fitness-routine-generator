@@ -1,11 +1,13 @@
 import type { CatalogMeta, NormalizedExercise, RawExercise } from "../types/fitness";
 import { normalizeCatalog } from "./catalogMeta";
 
-export const EXERCISES_JSON_URL =
-  "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json";
+/** Pinned so an upstream change cannot alter the app. Also update public/sw.js. */
+const DATASET_ROOT =
+  "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1";
 
-export const IMAGE_URL_PREFIX =
-  "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
+export const EXERCISES_JSON_URL = `${DATASET_ROOT}/dist/exercises.json`;
+
+export const IMAGE_URL_PREFIX = `${DATASET_ROOT}/exercises/`;
 
 export function getExerciseImageUrl(relativePath: string): string {
   return `${IMAGE_URL_PREFIX}${relativePath.replace(/^\/+/, "")}`;

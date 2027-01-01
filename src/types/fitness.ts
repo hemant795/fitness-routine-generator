@@ -120,6 +120,13 @@ export interface BlindRatingRecord {
   mode: "recommender" | "random_baseline";
   suitable: boolean;
   notes: string;
+  /** Absent on ratings saved by earlier versions. */
+  tester?: number;
+  planId?: string;
+  planLabel?: "A" | "B";
+  trainingDays?: string;
+  equipment?: string;
+  exercises?: string;
 }
 
 export interface TestProfile {

@@ -10,6 +10,13 @@ import {
   loadSavedFeedback,
   loadSavedPlan,
   loadSavedProfile,
+  loadComparison,
+  loadCompletions,
+  loadTester,
+  saveComparison,
+  saveCompletions,
+  saveTester,
+  DEFAULT_PROFILE,
   saveBlindRatings,
   saveFeedback,
   savePlan,
@@ -24,6 +31,10 @@ import type {
   Weekday,
   WeeklyPlan
 } from "./types/fitness";
+import { WEEKDAY_NAMES } from "./planner/weeklyPlanner";
+import { toDateKey, type Completion } from "./storage/progress";
+import { downloadCsv, ratingsToCsv } from "./storage/ratingsCsv";
+import { TesterTools } from "./ui/TesterTools";
 import { ProfileForm } from "./ui/ProfileForm";
 import { SafetyDisclaimer } from "./ui/SafetyDisclaimer";
 import { TestProfilesPage } from "./ui/TestProfilesPage";
@@ -39,30 +50,44 @@ export const App: React.FC = () => {
   const [ratings, setRatings] = useState<BlindRatingRecord[]>(() => loadBlindRatings());
 
   const [recommenderPlan, setRecommenderPlan] = useState<WeeklyPlan | null>(() => loadSavedPlan());
-  const [baselinePlan, setBaselinePlan] = useState<WeeklyPlan | null>(null);
+  const [saved] = useState(() => loadComparison());
+  const [baselinePlan, setBaselinePlan] = useState<WeeklyPlan | null>(saved?.baselinePlan ?? null);
+  const [tester, setTester] = useState(() => loadTester());
+  const [completions, setCompletions] = useState<Completion[]>(() => loadCompletions());
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const [blindAssignment, setBlindAssignment] = useState<BlindAssignment>(() => {
-    const recFirst = Math.random() < 0.5;
-    return {
-      planAMode: recFirst ? "recommender" : "random_baseline",
-      planBMode: recFirst ? "random_baseline" : "recommender",
-      selectedLabel: "A"
-    };
-  });
+  const [blindAssignment, setBlindAssignment] = useState<BlindAssignment>(() => ({
+    planAMode: saved?.planAMode ?? "recommender",
+    planBMode: saved?.planBMode ?? "random_baseline",
+    selectedLabel: "A"
+  }));
 
-  const [ratedPlans, setRatedPlans] = useState<{ A: boolean; B: boolean }>({
-    A: false,
-    B: false
-  });
+  const [ratedPlans, setRatedPlans] = useState(saved?.rated ?? { A: false, B: false });
 
-  useEffect(() => {
+  const loadCatalog = () => {
+    setLoadError(null);
     loadExerciseCatalog()
       .then((data) => setCatalogData(data))
       .catch((err: unknown) =>
         setLoadError(err instanceof Error ? err.message : "Failed to load exercises.")
       );
-  }, []);
+  };
+
+  useEffect(loadCatalog, []);
+
+  useEffect(() => {
+    saveTester(tester);
+  }, [tester]);
+
+  useEffect(() => {
+    saveCompletions(completions);
+  }, [completions]);
+
+  useEffect(() => {
+    if (!baselinePlan) return;
+    const { planAMode, planBMode } = blindAssignment;
+    saveComparison({ baselinePlan, planAMode, planBMode, rated: ratedPlans });
+  }, [baselinePlan, blindAssignment, ratedPlans]);
 
   useEffect(() => {
     saveProfile(profile);
@@ -109,13 +134,8 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!catalogData) return;
-    if (recommenderPlan && !baselinePlan) {
-      const eligible = filterEligibleExercises(catalogData.exercises, recommenderPlan.profile);
-      const randScored = scoreRandomBaseline(eligible, 42);
-      setBaselinePlan(assembleWeeklyPlan(recommenderPlan.profile, randScored, "random_baseline"));
-    } else if (!recommenderPlan) {
-      generatePlans();
-    }
+    // A saved comparison is reused as it is; anything incomplete starts afresh.
+    if (!recommenderPlan || !baselinePlan) generatePlans();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogData]);
 
@@ -178,16 +198,30 @@ export const App: React.FC = () => {
 
   const handleBlindRating = (suitable: boolean, notes: string) => {
     if (!activePlan) return;
+    const { profile: rated, days } = activePlan;
     const record: BlindRatingRecord = {
       id: `rate-${Date.now()}`,
       timestamp: new Date().toISOString(),
-      goal: activePlan.profile.goal,
-      level: activePlan.profile.level,
+      goal: rated.goal,
+      level: rated.level,
       mode: activeMode,
       suitable,
-      notes
+      notes,
+      tester,
+      planId: activePlan.id,
+      planLabel: blindAssignment.selectedLabel,
+      trainingDays: rated.trainingDays.map((d) => WEEKDAY_NAMES[d]).join(" "),
+      equipment: rated.availableEquipment.join("; "),
+      exercises: days
+        .filter((d) => !d.isRestDay)
+        .map((d) => `${d.dayName}: ${d.exercises.map((e) => e.exercise.name).join(", ")}`)
+        .join(" | ")
     };
-    setRatings((prev) => [...prev, record]);
+    // Rating the same plan again replaces the earlier answer.
+    setRatings((prev) => [
+      ...prev.filter((r) => r.tester !== tester || r.planId !== activePlan.id),
+      record
+    ]);
     setRatedPlans((prev) => ({
       ...prev,
       [blindAssignment.selectedLabel]: true
@@ -196,6 +230,21 @@ export const App: React.FC = () => {
       `Saved rating (${suitable ? "Suitable" : "Not suitable"}) for Plan ${
         blindAssignment.selectedLabel
       }.`
+    );
+  };
+
+  const startNewTester = () => {
+    setTester((n) => n + 1);
+    setProfile(DEFAULT_PROFILE);
+    setFeedback({});
+    setCompletions([]);
+    generatePlans(DEFAULT_PROFILE, {});
+  };
+
+  const finishDay = (day: Weekday) => {
+    const date = toDateKey(new Date());
+    setCompletions((prev) =>
+      prev.some((c) => c.date === date && c.day === day) ? prev : [...prev, { date, day }]
     );
   };
 
@@ -209,7 +258,10 @@ export const App: React.FC = () => {
 
       {loadError && (
         <div className="error-line" role="alert">
-          <strong>Could not load exercises:</strong> {loadError}
+          <strong>Could not load exercises:</strong> {loadError}{" "}
+          <button type="button" className="pill" onClick={loadCatalog}>
+            Retry
+          </button>
         </div>
       )}
 
@@ -239,6 +291,18 @@ export const App: React.FC = () => {
             onFeedback={handleFeedback}
             onSubmitBlindRating={handleBlindRating}
             actionMessage={actionMessage}
+            completions={completions}
+            onFinishDay={finishDay}
+          />
+          <TesterTools
+            tester={tester}
+            ratingCount={ratings.length}
+            onNewTester={startNewTester}
+            onDownload={() => downloadCsv("plan-ratings.csv", ratingsToCsv(ratings))}
+            onClearRatings={() => {
+              setRatings([]);
+              setTester(1);
+            }}
           />
         </main>
       )}

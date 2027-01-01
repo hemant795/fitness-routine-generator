@@ -13,6 +13,8 @@ import {
   formatPlainExplanation,
   formatPrescription
 } from "./formatText";
+import { RestTimer } from "./RestTimer";
+import { WarmUp } from "./WarmUp";
 
 interface WorkoutStoryProps {
   day: PlanDay;
@@ -24,6 +26,8 @@ interface WorkoutStoryProps {
   rating: React.ReactNode;
   onSwap: (day: Weekday, slotId: string) => void;
   onFeedback: (day: Weekday, slotId: string, rating: FeedbackRating) => void;
+  done: boolean;
+  onFinish: () => void;
   onClose: () => void;
 }
 
@@ -39,6 +43,8 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
   rating,
   onSwap,
   onFeedback,
+  done,
+  onFinish,
   onClose
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -48,16 +54,20 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
   const [acted, setActed] = useState(false);
 
   const moves = day.exercises;
-  const recapCard = moves.length + 1;
-  const move: PlannedExercise | undefined = moves[card - 1];
+  // Cards: 0 intro, 1 warm-up, then one per move, then the recap.
+  const recapCard = moves.length + 2;
+  const moveNumber = card - 1;
+  const move: PlannedExercise | undefined = moves[moveNumber - 1];
   const totalSets = moves.reduce((sum, m) => sum + m.prescription.sets, 0);
 
   const theme =
     card === 0
       ? "theme-indigo"
-      : card === recapCard
-        ? "theme-night"
-        : MOVE_THEMES[(card - 1) % MOVE_THEMES.length];
+      : card === 1
+        ? "theme-cyan"
+        : card === recapCard
+          ? "theme-night"
+          : MOVE_THEMES[(moveNumber - 1) % MOVE_THEMES.length];
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -135,19 +145,22 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
             </div>
           )}
 
+          {card === 1 && <WarmUp />}
+
           {move && prescription && (
             <div className={showSteps ? "story-move story-move-open" : "story-move"}>
               {move.exercise.images[0] && (
                 <div className="story-photo">
                   <img
-                    src={getExerciseImageUrl(move.exercise.images[0])}
+                    crossOrigin="anonymous"
+                        src={getExerciseImageUrl(move.exercise.images[0])}
                     alt={`${move.exercise.name}, starting position`}
                   />
                 </div>
               )}
               <div className="story-info">
                 <p className="story-kicker">
-                  Move {card} of {moves.length},{" "}
+                  Move {moveNumber} of {moves.length},{" "}
                   {formatCommaList(move.exercise.primaryMuscles).toLowerCase()}
                 </p>
                 <h2 className="story-name">{move.exercise.name}</h2>
@@ -159,6 +172,10 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
                 </p>
 
                 <div className="story-actions">
+                  <RestTimer
+                    key={move.slotId + move.exercise.id}
+                    seconds={move.prescription.restSeconds}
+                  />
                   <button
                     type="button"
                     className="pill"
@@ -210,6 +227,7 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
                     </p>
                     {move.exercise.images[1] && (
                       <img
+                        crossOrigin="anonymous"
                         src={getExerciseImageUrl(move.exercise.images[1])}
                         alt={`${move.exercise.name}, finishing position`}
                       />
@@ -231,7 +249,7 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
 
           {card === recapCard && (
             <div className="story-center">
-              <h2 className="story-title">{day.dayName}, done.</h2>
+              <h2 className="story-title">{day.dayName}, nice work.</h2>
               <ul className="story-recap">
                 {moves.map((m, i) => (
                   <li key={m.slotId}>
@@ -242,6 +260,9 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
                   </li>
                 ))}
               </ul>
+              <button type="button" className="pill finish" disabled={done} onClick={onFinish}>
+                {done ? `${day.dayName} marked done` : `Mark ${day.dayName} done`}
+              </button>
               <p className="story-lead">Is this whole week right for you?</p>
               {rating}
               {planRated && (
@@ -265,11 +286,13 @@ export const WorkoutStory: React.FC<WorkoutStoryProps> = ({
           >
             {card === 0
               ? "Start"
-              : card === moves.length
+              : card === recapCard - 1
                 ? "Finish"
                 : card === recapCard
                   ? "See the whole week"
-                  : "Next move"}
+                  : card === 1
+                    ? "Start moves"
+                    : "Next move"}
           </button>
         </div>
         <p className="story-safety">Not medical advice. Stop if you feel pain or dizziness.</p>

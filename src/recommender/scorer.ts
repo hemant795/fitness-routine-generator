@@ -13,6 +13,7 @@ import {
   encodeExerciseVector,
   type SparseVector
 } from "./vectorizer";
+import { stapleBonus } from "./staples";
 
 const GOAL_LABELS: Record<Goal, string> = {
   strength: "strength",
@@ -116,7 +117,9 @@ export function scoreEligibleExercises(
       }
     }
 
-    const finalScore = similarity + feedbackAdjustment;
+    const familiarity = stapleBonus(ex, profile.level);
+    if (familiarity > 0) notes.unshift("A familiar, widely taught movement.");
+    const finalScore = similarity + familiarity + feedbackAdjustment;
     const partial = {
       exercise: ex,
       baseSimilarity: similarity,

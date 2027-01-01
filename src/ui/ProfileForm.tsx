@@ -113,7 +113,6 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
                 key={day}
                 type="button"
                 aria-pressed={active}
-                aria-label={`${WEEKDAY_NAMES[day]}, ${active ? "selected" : "rest day"}`}
                 className={`toggle-cell ${active ? "toggle-cell-accent" : ""}`}
                 onClick={() => toggleDay(day)}
               >

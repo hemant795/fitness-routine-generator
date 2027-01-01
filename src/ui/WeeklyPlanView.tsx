@@ -8,6 +8,7 @@ import type {
   WeeklyPlan
 } from "../types/fitness";
 import { RatingControls } from "./RatingControls";
+import { doneThisWeek, weeklyStreak, type Completion } from "../storage/progress";
 import { WorkoutStory } from "./WorkoutStory";
 import { formatPrescription } from "./formatText";
 
@@ -23,6 +24,8 @@ interface WeeklyPlanViewProps {
   onFeedback: (day: Weekday, slotId: string, rating: FeedbackRating) => void;
   onSubmitBlindRating: (suitable: boolean, notes: string) => void;
   actionMessage: string | null;
+  completions: Completion[];
+  onFinishDay: (day: Weekday) => void;
 }
 
 function formatModeLabel(mode: "recommender" | "random_baseline"): string {
@@ -40,7 +43,9 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   onSwap,
   onFeedback,
   onSubmitBlindRating,
-  actionMessage
+  actionMessage,
+  completions,
+  onFinishDay
 }) => {
   const activePlan = blindAssignment.selectedLabel === "A" ? planA : planB;
   const bothRated = ratedPlans.A && ratedPlans.B;
@@ -68,6 +73,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   const trainingDays = activePlan.days.filter((d) => !d.isRestDay);
   const restDays = activePlan.days.filter((d) => d.isRestDay);
   const storyDay = trainingDays.find((d) => d.day === openDay);
+  const done = doneThisWeek(completions, new Date());
+  const streak = weeklyStreak(completions, new Date());
 
   const rating = (
     <RatingControls
@@ -112,10 +119,19 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               .join(" ")}
           </p>
 
+          {streak > 0 && (
+            <p className="streak">
+              {streak}-week streak. {done.size} of {trainingDays.length} workouts done this week.
+            </p>
+          )}
+
           <div className="day-grid">
             {trainingDays.map((day) => (
               <article key={day.day} className="day-card">
-                <h3>{day.dayName}</h3>
+                <h3>
+                  {day.dayName}
+                  {done.has(day.day) && <span className="done-tag">Done</span>}
+                </h3>
                 <ul>
                   {day.exercises.map((item) => {
                     const p = formatPrescription(item.prescription);
@@ -182,6 +198,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           rating={rating}
           onSwap={onSwap}
           onFeedback={onFeedback}
+          done={done.has(storyDay.day)}
+          onFinish={() => onFinishDay(storyDay.day)}
           onClose={() => setOpenDay(null)}
         />
       )}

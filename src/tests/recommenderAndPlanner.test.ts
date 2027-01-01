@@ -6,6 +6,8 @@ import { applyDifficultyFeedback, swapExerciseInPlan } from "../planner/planActi
 import { assembleWeeklyPlan, validateWeeklyPlan } from "../planner/weeklyPlanner";
 import { scoreRandomBaseline } from "../recommender/randomBaseline";
 import { scoreEligibleExercises } from "../recommender/scorer";
+import { doneThisWeek, weeklyStreak } from "../storage/progress";
+import { ratingsToCsv } from "../storage/ratingsCsv";
 import { buildPrescription } from "../planner/prescription";
 import { runTestProfileSuite } from "../testing/testProfiles";
 import type { RawExercise, UserProfile } from "../types/fitness";
@@ -424,5 +426,43 @@ describe("Regressions found on the full dataset", () => {
       const pull = day.exercises.find((e) => e.bucket === "pull")!;
       expect(pull.exercise.primaryMuscles).not.toContain("biceps");
     }
+  });
+});
+
+describe("Progress and tester results", () => {
+  it("counts consecutive weeks, allowing the current week to be empty", () => {
+    const done = [
+      { date: "2026-12-21", day: 0 },
+      { date: "2026-12-30", day: 2 }
+    ];
+    expect(weeklyStreak(done, new Date(2027, 0, 1))).toBe(2);
+    expect(weeklyStreak(done, new Date(2027, 0, 5))).toBe(2);
+    expect(weeklyStreak(done, new Date(2027, 0, 12))).toBe(0);
+    expect([...doneThisWeek(done, new Date(2027, 0, 1))]).toEqual([2]);
+  });
+
+  it("escapes quotes and neutralises formulas in the CSV", () => {
+    const csv = ratingsToCsv([
+      {
+        id: "1", timestamp: "t", goal: "strength", level: "beginner",
+        mode: "recommender", suitable: true, notes: '=1+1 "x"', tester: 3
+      }
+    ]);
+    expect(csv).toContain(`"'=1+1 ""x"""`);
+  });
+
+  it("ranks a familiar push-up above an equal unfamiliar move for beginners", () => {
+    const base = makeFixtureCatalog()[0];
+    const { exercises, meta } = normalizeCatalog([
+      { ...base, id: "Aardvark_Press", name: "Aardvark Press" },
+      base
+    ]);
+    const ranked = scoreEligibleExercises(
+      exercises,
+      { goal: "strength", level: "beginner", availableEquipment: ["body only"], trainingDays: [0] },
+      meta,
+      {}
+    );
+    expect(ranked[0].exercise.id).toBe("Pushups");
   });
 });

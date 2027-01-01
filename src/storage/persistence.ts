@@ -4,6 +4,7 @@ import type {
   UserProfile,
   WeeklyPlan
 } from "../types/fitness";
+import type { Completion } from "./progress";
 
 const KEYS = {
   profile: "frg_profile_v1",
@@ -68,3 +69,21 @@ export function loadBlindRatings(): BlindRatingRecord[] {
 export function saveBlindRatings(ratings: BlindRatingRecord[]): void {
   safeWrite(KEYS.ratings, ratings);
 }
+
+/** The second half of a blind comparison, saved so a reload shows the same two plans. */
+export interface SavedComparison {
+  baselinePlan: WeeklyPlan;
+  planAMode: WeeklyPlan["mode"];
+  planBMode: WeeklyPlan["mode"];
+  rated: { A: boolean; B: boolean };
+}
+
+export const loadComparison = () => safeRead<SavedComparison | null>("frg_comparison_v1", null);
+export const saveComparison = (value: SavedComparison | null) =>
+  safeWrite("frg_comparison_v1", value);
+
+export const loadTester = () => safeRead<number>("frg_tester_v1", 1);
+export const saveTester = (value: number) => safeWrite("frg_tester_v1", value);
+
+export const loadCompletions = () => safeRead<Completion[]>("frg_done_v1", []);
+export const saveCompletions = (value: Completion[]) => safeWrite("frg_done_v1", value);

@@ -44,7 +44,7 @@ Deploy `dist/` to any static host (GitHub Pages, Netlify, Cloudflare Pages, Verc
 
 ## Assumptions & Known Limitations
 
-- **Network dependency on first load**: Fetches `exercises.json` and exercise images from GitHub Raw (`yuhonas/free-exercise-db`)[[3](https://www.google.com/url?sa=E&q=https%3A%2F%2Fvertexaisearch.cloud.google.com%2Fgrounding-api-redirect%2FAUZIYQEt2hleoezsV97Y0g4O6xuikJWFWZhJ-gBsgJq5_7qAbalSmwcqaqvp6l5JVKpwiTvya-Acc4isl_Ab5gIoHH_HM0UKNIP5P_td9VuL-9KAseN0R6t9rgV6WR3S7VQ3Kc2g)]. If GitHub Raw is offline or rate-limited[[3](https://www.google.com/url?sa=E&q=https%3A%2F%2Fvertexaisearch.cloud.google.com%2Fgrounding-api-redirect%2FAUZIYQEt2hleoezsV97Y0g4O6xuikJWFWZhJ-gBsgJq5_7qAbalSmwcqaqvp6l5JVKpwiTvya-Acc4isl_Ab5gIoHH_HM0UKNIP5P_td9VuL-9KAseN0R6t9rgV6WR3S7VQ3Kc2g)], users must retry or host a local copy of `exercises.json`.
+- **Network dependency on first load**: Fetches `exercises.json` and exercise images from GitHub Raw (`yuhonas/free-exercise-db`). If GitHub Raw is offline or rate-limited, users must retry or host a local copy of `exercises.json`.
 - **Single-piece narrow equipment**: Equipment such as `"e-z curl bar"` or `"foam roll"` alone does not cover all four movement buckets (`push`, `pull`, `legs`, `core`). The app intentionally reports an unsatisfied-rule error rather than relaxing filters.
 - **Secondary muscle overlap**: The consecutive-day hard rule enforces disjoint `primaryMuscles` across adjacent days (matching the specification); secondary muscles (e.g., triceps during chest press followed by triceps on a later day) are tolerated via split ordering (`Push -> Pull -> Legs -> Core`).
 - **Out of scope**: Posture checking, wearables, nutrition/calories, injury rehab, medical advice, authentication, and backend storage.
@@ -56,4 +56,15 @@ Deploy `dist/` to any static host (GitHub Pages, Netlify, Cloudflare Pages, Verc
 - Swap stays on the same primary muscle and never repeats an exercise already shown in that slot. "Too hard" never picks a higher level and "Too easy" never a lower one (the level may stay the same).
 - Explanations stay hidden until both blind plans are rated.
 - Bodyweight only, with no bar, cannot produce a balanced week: the dataset has no such pulling strength exercise. Test profile 1 now expects the clear error message.
-- Reloading the page starts a new blind comparison, so testers should rate both plans without reloading.
+- A reload keeps the same two plans and their A/B order.
+
+## Running a tester session
+
+Open **Organiser tools** at the bottom of the page. Press **New tester** before each person,
+then **Download ratings (CSV)** when everyone has finished. Ratings stay in that one browser.
+
+Beginner and intermediate plans give a small ranking bonus to familiar movements
+(`src/recommender/staples.ts`). The random baseline does not get it; mention this in any report.
+
+The exercise data is pinned to one `free-exercise-db` commit, set in `src/data/exerciseLoader.ts`
+and `public/sw.js`.
